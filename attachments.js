@@ -30,6 +30,6 @@ function make(form){
  labels();document.getElementById('lang')?.addEventListener('click',()=>setTimeout(labels,0));
  return {get image(){return data},get busy(){return busy},clear,allow(value){if(allowed&&!value)clear();allowed=value;labels();if(!allowed)status.textContent=t('Войдите для отправки картинок.','Sign in to send images.');else if(!data&&!busy)status.textContent=''}};
 }
-function show(parent,kind,id){if(!Number.isSafeInteger(id)||id<=0)return;const link=document.createElement('a');link.className='message-image';link.href='https://simhostkf.com/api/attachment?kind='+kind+'&id='+id;link.target='_blank';link.rel='noopener';link.title=t('Открыть изображение','Open image');const img=document.createElement('img');img.src=link.href;img.alt=t('Прикреплённое изображение','Attached image');img.loading='lazy';img.decoding='async';link.append(img);parent.append(link)}
+function show(parent,kind,id){if(!Number.isSafeInteger(id)||id<=0)return;const link=document.createElement('a');link.className='message-image';link.href=SimApi.url('/api/attachment?kind='+kind+'&id='+id);link.target='_blank';link.rel='noopener';link.title=t('Открыть изображение','Open image');const img=document.createElement('img');img.src=link.href;img.alt=t('Прикреплённое изображение','Attached image');img.loading='lazy';img.decoding='async';link.append(img);parent.append(link)}
 window.SimImage={make,show};
 })();

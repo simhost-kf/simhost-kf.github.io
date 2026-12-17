@@ -29,10 +29,10 @@
  $('authSwitch').onclick=()=>{registering=!registering;auth.elements.password.value='';auth.elements.adminCode.value='';$('authNotice').textContent='';drawAuth()};
  auth.elements.nick.addEventListener('input',drawAuth);
  async function request(path,body){
-  const r=await fetch(path,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  const r=await SimApi.request(path,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error('request'),{status:r.status,data:d});return d
  }
- function explain(e){return e.status===401?t('Войдите в аккаунт.','Sign in first.'):e.status===403?t('Недостаточно прав.','Permission denied.'):e.status===404?t('Тема или сообщение не найдены.','Topic or reply not found.'):e.status===429?t('Подождите немного перед следующей публикацией.','Please wait before posting again.'):e.status===400?t('Проверьте заполненные поля.','Check the form.'):t('Форум временно недоступен. Попробуйте ещё раз.','Forum unavailable. Please try again.')}
+ function explain(e){return e.status===401?t('Войдите в аккаунт.','Sign in first.'):e.status===403?t('Недостаточно прав.','Permission denied.'):e.status===404?t('Тема или сообщение не найдены.','Topic or reply not found.'):e.status===429?t('Подождите немного перед следующей публикацией.','Please wait before posting again.'):e.status===400?t('Проверьте заполненные поля.','Check the form.'):t('Форум временно недоступен. Обновите страницу для проверки резервного адреса.','Forum unavailable. Reload to check the backup address.')}
  auth.onsubmit=async e=>{
   e.preventDefault();const b=$('authSubmit');if(b.disabled)return;b.disabled=true;$('authNotice').textContent='';
   try{await request('https://simhostkf.com/api/chat',registering?{action:'register',nick:auth.elements.nick.value.trim(),password:auth.elements.password.value,email:auth.elements.email.value.trim(),adminCode:auth.elements.adminCode.value.trim()}:{action:'login',nick:auth.elements.nick.value.trim(),password:auth.elements.password.value});
@@ -60,7 +60,7 @@
    try{await request('https://simhostkf.com/api/forum',{action,id});if(action==='deleteTopic'){location.hash='';route()}else await load();note(t('Удалено.','Deleted.'))}catch(e){note(explain(e))}
   });
  }
- function renderAuthor(parent,p){const link=node('a','author-link',undefined,parent);link.href='/profile.html?nick='+encodeURIComponent(p.authorNick);if(p.avatarVersion){const img=node('img','',undefined,link);img.alt='';img.loading='lazy';img.src='https://simhostkf.com/api/avatar?nick='+encodeURIComponent(p.authorNick)+'&v='+p.avatarVersion}node('span','author',p.authorNick+(p.displayName?' · '+p.displayName:''),link)}
+ function renderAuthor(parent,p){const link=node('a','author-link',undefined,parent);link.href='/profile.html?nick='+encodeURIComponent(p.authorNick);if(p.avatarVersion){const img=node('img','',undefined,link);img.alt='';img.loading='lazy';img.src=SimApi.url('/api/avatar?nick='+encodeURIComponent(p.authorNick)+'&v='+p.avatarVersion)}node('span','author',p.authorNick+(p.displayName?' · '+p.displayName:''),link)}
  function renderPost(p,root,original=false){
   const a=node('article',original?'discussion':'reply',undefined,root);
   if(original){node('div','topic-category',category(p.category),a);node('h2','',p.title,a)}

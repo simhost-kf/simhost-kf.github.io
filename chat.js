@@ -41,7 +41,7 @@ async function access(action){
  const r=await api(action==='logout'?{action}:{action,nick:nick.value.trim(),password:pass.value,...(action==='register'?{email:email.value.trim(),adminCode:adminCode.value.trim()}:{})});
  pass.value='';email.value='';adminCode.value='';body.value='';attachment.clear();body.oninput();register=false;answer(null);
  data=null;draw();await load(0,true);if(action!=='logout'&&!data?.me)notice.textContent=tr('Вход не сохранён браузером. Откройте чат на SimHostKF.com или разрешите файлы cookie.','Sign-in was not saved. Open chat on SimHostKF.com or allow cookies.')
- }catch(e){notice.textContent=e===403?tr('Неверный код регистрации администратора.','Invalid admin registration code.'):e===409?tr('Ник уже занят','Nickname taken'):e===401?tr('Неверный ник или пароль','Incorrect nickname or password'):e===429?tr('Слишком много попыток. Повтори через 5 минут.','Too many attempts. Retry in 5 minutes.'):e===400?tr('Проверь ник и пароль. Допустимы буквы, цифры, точка, дефис и подчёркивание в нике.','Check password and nickname. Use letters, numbers, dot, dash or underscore for the nickname.'):tr('Нет связи с сервером','Server unavailable')}
+ }catch(e){notice.textContent=e===403?tr('Неверный код регистрации администратора.','Invalid admin registration code.'):e===409?tr('Ник уже занят','Nickname taken'):e===401?tr('Неверный ник или пароль','Incorrect nickname or password'):e===429?tr('Слишком много попыток. Повтори через 5 минут.','Too many attempts. Retry in 5 minutes.'):e===400?tr('Проверь ник и пароль. Допустимы буквы, цифры, точка, дефис и подчёркивание в нике.','Check password and nickname. Use letters, numbers, dot, dash or underscore for the nickname.'):tr('Нет связи с сервером. Обновите страницу, чтобы проверить резервный адрес.','Server unavailable. Refresh to check the backup address.')}
  finally{el('sign').disabled=el('out').disabled=false}
 }
 auth.onsubmit=e=>{e.preventDefault();access(register?'register':'login')};
@@ -56,14 +56,14 @@ function draw(){controls();
  const bottom=talk.scrollHeight-talk.scrollTop-talk.clientHeight<45,old=talk.scrollTop;
  talk.replaceChildren();
  el('older').hidden=!data?.more;
- if(!data){node('p',offline?tr('Нет связи. Попробуй обновить чат.','Offline. Try refreshing chat.'):tr('Загрузка…','Loading…'),talk);return}
+ if(!data){node('p',offline?tr('Нет связи. Обновите страницу для проверки резервного адреса.','Offline. Reload to check the backup address.'):tr('Загрузка…','Loading…'),talk);return}
  const pin=el('pinnedMessage');pin.replaceChildren();pin.hidden=!data.pinned;
  if(data.pinned){node('strong',tr('Закреплено','Pinned')+' · '+data.pinned.nick,pin);node('p',data.pinned.body,pin);if(data.pinned.hasImage)SimImage.show(pin,'chat',data.pinned.id);if(staff())node('button',tr('Открепить','Unpin'),pin).onclick=()=>adminAction({action:'unpin'})}
  drawAdmin();
  if(!data.rows.length)node('p',tr('Начни разговор — напиши первым!','Start the conversation!'),talk);
  for(const m of data.rows){
  const a=node('article','',talk);let author=a;
- if(!m.guest){author=node('a','',a);author.className='chat-author';author.href='/profile.html?nick='+encodeURIComponent(m.nick);if(m.avatarVersion){const img=node('img','',author);img.alt='';img.loading='lazy';img.src='https://simhostkf.com/api/avatar?nick='+encodeURIComponent(m.nick)+'&v='+m.avatarVersion}}
+ if(!m.guest){author=node('a','',a);author.className='chat-author';author.href='/profile.html?nick='+encodeURIComponent(m.nick);if(m.avatarVersion){const img=node('img','',author);img.alt='';img.loading='lazy';img.src=SimApi.url('/api/avatar?nick='+encodeURIComponent(m.nick)+'&v='+m.avatarVersion)}}
  node('strong',m.nick+(m.guest?tr(' · гость',' · guest'):m.displayName?' · '+m.displayName:''),author).className='name-'+(m.role||'player');node('time',when(m.created),a);
  if(roleLabel(m.role))node('span',roleLabel(m.role),a).className='role-mark';
  if(m.author)node('blockquote',m.author+(m.guestQuote?tr(' · гость',' · guest'):'')+' · '+m.quote,a);
@@ -80,7 +80,7 @@ function draw(){controls();
  talk.scrollTop=bottom?talk.scrollHeight:old;
 }
 async function api(payload,cursor){
- const r=await fetch('https://simhostkf.com/api/chat?before='+(cursor||0),{cache:'no-store',credentials:'include',headers:{'X-Chat-Key':guestKey,'Content-Type':'application/json'},method:payload?'POST':'GET',body:payload?JSON.stringify(payload):undefined});
+ const r=await SimApi.request('https://simhostkf.com/api/chat?before='+(cursor||0),{cache:'no-store',credentials:'include',headers:{'X-Chat-Key':guestKey,'Content-Type':'application/json'},method:payload?'POST':'GET',body:payload?JSON.stringify(payload):undefined});
  if(!r.ok){const d=await r.json().catch(()=>({}));throw d.error==='blocked'?'blocked':r.status}return r.json()
 }
 function errorText(err){return err===403?tr('Недостаточно прав','Permission denied'):err===404?tr('Игрок или сообщение не найдены','Player or message not found'):tr('Не удалось выполнить действие','Could not complete action')}
