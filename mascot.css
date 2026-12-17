@@ -1,0 +1,12 @@
+/* One responsive mascot on every site page. */
+#mascot:not(.minimized){width:clamp(180px,25vw,960px);max-width:calc(100vw - 16px)}
+#mascot #ghostToggle,#mascot .ghost-toggle{max-height:48vh;width:100%}
+#mascot #ghostToggle img,#mascot .ghost-toggle img{max-height:48vh;width:100%;object-fit:contain}
+#mascot .ghost-bubble{width:100%;max-width:min(100%,clamp(255px,20vw,740px));padding:clamp(10px,0.8vw,26px);box-sizing:border-box}
+#mascot .ghost-bubble p{font-size:clamp(16px,0.94vw,36px);line-height:1.42;font-weight:600;margin:0}
+#mascot #ghostNext{font-size:clamp(13px,0.68vw,26px);margin-top:7px}
+#mascot:not(.minimized) #ghostDock{width:clamp(33px,2vw,62px);height:clamp(33px,2vw,62px);font-size:clamp(23px,1.5vw,44px)}
+#mascot.minimized{width:clamp(78px,6vw,170px)}
+@media(max-width:1000px){#mascot:not(.minimized){width:clamp(155px,27vw,250px)}#mascot .ghost-bubble{padding:8px}#mascot .ghost-bubble p{font-size:14px}}
+@media(max-width:480px){#mascot:not(.minimized){width:min(185px,43vw)}#mascot .ghost-bubble p{font-size:13px}#mascot #ghostNext{font-size:12px}}
+@media(max-height:520px) and (orientation:landscape){#mascot:not(.minimized){width:160px}#mascot #ghostToggle img,#mascot .ghost-toggle img{max-height:24vh}#mascot .ghost-bubble p{font-size:12px}}

@@ -1,0 +1,124 @@
+(()=>{
+ const $=id=>document.getElementById(id),auth=$('forumAuth'),topicForm=$('topicForm'),replyForm=$('replyForm');
+ const topicAttachment=SimImage.make(topicForm),replyAttachment=SimImage.make(replyForm);
+ const nodes=[...document.querySelectorAll('[data-en]')];nodes.forEach(n=>n.dataset.ru=n.textContent);
+ let en=false;try{en=localStorage.simhostLang==='en'}catch{}
+ const t=(ru,eng)=>en?eng:ru;
+ const cats={general:['Общее обсуждение','General discussion'],help:['Помощь и вопросы','Help and questions'],ideas:['Предложения','Suggestions'],bugs:['Ошибки и проблемы','Bugs and issues'],team:['Поиск команды','Find a squad']};
+ const category=c=>cats[c]?.[en?1:0]||c;
+ let registering=false,identity={me:'',role:'guest',canDelete:false},state=null,topicId=0,page=1,sequence=0;
+ const when=ms=>new Date(ms).toLocaleString(en?'en-GB':'ru-RU',{dateStyle:'short',timeStyle:'short'});
+ const role=()=>identity.role==='owner'?t('Главный администратор','Owner'):identity.role==='admin'?t('Администратор','Administrator'):identity.role==='moderator'?t('Модератор','Moderator'):t('Участник','Member');
+ const note=(msg='')=>$('forumNotice').textContent=msg;
+ const node=(tag,cls,text,parent)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;if(parent)parent.append(e);return e};
+ const button=(cls,txt,parent,callback)=>{const b=node('button',cls,txt,parent);b.type='button';b.onclick=callback;return b};
+ function translate(){document.documentElement.lang=en?'en':'ru';$('lang').textContent=en?'RU':'EN';nodes.forEach(n=>n.textContent=en?n.dataset.en:n.dataset.ru);$('topicSearch').placeholder=t('Название или текст','Title or text');drawAuth();if(state)render()}
+ translate();
+ $('lang').onclick=()=>{en=!en;try{localStorage.simhostLang=en?'en':'ru'}catch{}translate()};
+ function drawAuth(){
+  $('authHeading').textContent=registering?t('Регистрация','Register'):t('Вход','Sign in');
+  $('authSubmit').textContent=registering?t('Создать аккаунт','Create account'):t('Войти','Sign in');
+  $('authSwitch').textContent=registering?t('Уже есть аккаунт? Войти','Already registered? Sign in'):t('Создать аккаунт','Create account');
+  $('emailField').hidden=!registering;auth.elements.email.required=registering;
+  auth.elements.password.autocomplete=registering?'new-password':'current-password';
+  const reserved=registering&&auth.elements.nick.value.trim().normalize('NFKC').toLowerCase()==='nihron20';
+  $('adminField').hidden=!reserved;auth.elements.adminCode.required=reserved;
+ }
+ function openAuth(){if(identity.me)return;$('authPanel').hidden=false;drawAuth();$('authPanel').scrollIntoView({behavior:'smooth',block:'center'});auth.elements.nick.focus({preventScroll:true})}
+ $('forumSignIn').onclick=openAuth;$('replyLogin').onclick=openAuth;$('closeAuth').onclick=()=>$('authPanel').hidden=true;
+ $('authSwitch').onclick=()=>{registering=!registering;auth.elements.password.value='';auth.elements.adminCode.value='';$('authNotice').textContent='';drawAuth()};
+ auth.elements.nick.addEventListener('input',drawAuth);
+ async function request(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error('request'),{status:r.status,data:d});return d
+ }
+ function explain(e){return e.status===401?t('Войдите в аккаунт.','Sign in first.'):e.status===403?t('Недостаточно прав.','Permission denied.'):e.status===404?t('Тема или сообщение не найдены.','Topic or reply not found.'):e.status===429?t('Подождите немного перед следующей публикацией.','Please wait before posting again.'):e.status===400?t('Проверьте заполненные поля.','Check the form.'):t('Форум временно недоступен. Попробуйте ещё раз.','Forum unavailable. Please try again.')}
+ auth.onsubmit=async e=>{
+  e.preventDefault();const b=$('authSubmit');if(b.disabled)return;b.disabled=true;$('authNotice').textContent='';
+  try{await request('https://simhostkf.com/api/chat',registering?{action:'register',nick:auth.elements.nick.value.trim(),password:auth.elements.password.value,email:auth.elements.email.value.trim(),adminCode:auth.elements.adminCode.value.trim()}:{action:'login',nick:auth.elements.nick.value.trim(),password:auth.elements.password.value});
+   auth.reset();registering=false;$('authPanel').hidden=true;drawAuth();await load();note(identity.me?t('Вы вошли в аккаунт.','Signed in.'):t('Вход не сохранён браузером. Откройте форум на SimHostKF.com.','Sign-in was not saved. Open forum on SimHostKF.com.'))
+  }catch(err){$('authNotice').textContent=err.status===409?t('Этот ник уже занят.','Nickname already taken.'):err.status===401?t('Неверный ник или пароль.','Incorrect nickname or password.'):err.status===403?t('Неверный код регистрации администратора.','Invalid admin registration code.'):err.status===429?t('Слишком много попыток. Повторите через 5 минут.','Too many attempts. Try again in 5 minutes.'):explain(err)}
+  finally{b.disabled=false}
+ };
+ $('forumOut').onclick=async()=>{try{await request('https://simhostkf.com/api/chat',{action:'logout'});identity={me:'',role:'guest',canDelete:false};topicAttachment.clear();replyAttachment.clear();$('createPanel').hidden=true;await load();note(t('Вы вышли из аккаунта.','Signed out.'))}catch(e){note(explain(e))}};
+ function renderIdentity(){
+  $('forumIdentity').textContent=identity.me?identity.me+' · '+role():t('Вы не вошли в аккаунт','You are not signed in');
+  $('forumSignIn').hidden=!!identity.me;$('forumOut').hidden=!identity.me;
+  $('replyForm').hidden=!identity.me;$('replySignIn').hidden=!!identity.me;
+  if(identity.me)$('authPanel').hidden=true;
+ }
+ function renderPager(id,total,size,now){
+  const host=$(id);host.replaceChildren();const pages=Math.max(1,Math.ceil(total/size));if(pages<=1)return;
+  const prev=button('secondary',t('Назад','Previous'),host,()=>{page--;load()});prev.disabled=now<=1;
+  node('span','',t('Страница ','Page ')+now+' / '+pages,host);
+  const next=button('secondary',t('Далее','Next'),host,()=>{page++;load()});next.disabled=now>=pages;
+ }
+ function deleteControl(root,action,id){
+  if(!identity.canDelete)return;
+  button('delete',action==='deleteTopic'?t('Удалить тему','Delete topic'):t('Удалить ответ','Delete reply'),root,async()=>{
+   if(!confirm(action==='deleteTopic'?t('Удалить тему и все её ответы?','Delete this topic and all its replies?'):t('Удалить этот ответ?','Delete this reply?')))return;
+   try{await request('https://simhostkf.com/api/forum',{action,id});if(action==='deleteTopic'){location.hash='';route()}else await load();note(t('Удалено.','Deleted.'))}catch(e){note(explain(e))}
+  });
+ }
+ function renderAuthor(parent,p){const link=node('a','author-link',undefined,parent);link.href='/profile.html?nick='+encodeURIComponent(p.authorNick);if(p.avatarVersion){const img=node('img','',undefined,link);img.alt='';img.loading='lazy';img.src='https://simhostkf.com/api/avatar?nick='+encodeURIComponent(p.authorNick)+'&v='+p.avatarVersion}node('span','author',p.authorNick+(p.displayName?' · '+p.displayName:''),link)}
+ function renderPost(p,root,original=false){
+  const a=node('article',original?'discussion':'reply',undefined,root);
+  if(original){node('div','topic-category',category(p.category),a);node('h2','',p.title,a)}
+  const meta=node('div','post-meta',undefined,a);renderAuthor(meta,p);node('time','',when(p.created),meta);
+  if(p.body)node('div','post-body',p.body,a);if(p.hasImage)SimImage.show(a,original?'topic':'reply',p.id);deleteControl(a,original?'deleteTopic':'deletePost',p.id);return a
+ }
+ function render(){
+  if(!state)return;
+  identity={me:state.me,role:state.role,canDelete:state.canDelete};renderIdentity();
+  $('listView').hidden=!!topicId;$('topicView').hidden=!topicId;
+  if(topicId){
+   $('topicDetail').replaceChildren();renderPost(state.topic,$('topicDetail'),true);
+   const root=$('replyList');root.replaceChildren();
+   if(!state.posts.length)node('div','empty',t('Пока нет ответов. Начните обсуждение!','No replies yet. Start the discussion!'),root);
+   state.posts.forEach(p=>renderPost(p,root));renderPager('replyPager',state.total,state.pageSize,state.page)
+  }else{
+   const root=$('topicList');root.replaceChildren();
+   if(!state.topics.length)node('div','empty',$('topicSearch').value||$('categoryFilter').value?t('Темы не найдены.','No matching topics.'):t('Тем пока нет. Создайте первую!','No topics yet. Create the first one!'),root);
+   for(const p of state.topics){
+    const row=node('article','topic-row',undefined,root);const details=node('div','',undefined,row);node('div','topic-category',category(p.category),details);
+    const link=node('a','topic-title',p.title,details);link.href='#topic/'+p.id;
+    const meta=node('div','topic-meta',t('Автор: ','By '),details);renderAuthor(meta,p);node('span','', ' · '+when(p.created),meta);
+    const stats=node('div','topic-stat',undefined,row);node('strong','',String(p.replies),stats);node('span','',t('Ответов','Replies'),stats);
+    node('div','topic-date',t('Последняя активность: ','Last activity: ')+when(p.updated),row)
+   }
+   renderPager('listPager',state.total,state.pageSize,state.page)
+  }
+ }
+ async function load(){
+  const id=++sequence,requestedTopic=topicId;
+  const params=new URLSearchParams({page:String(page)});
+  if(requestedTopic)params.set('topic',String(requestedTopic));else{params.set('category',$('categoryFilter').value);params.set('q',$('topicSearch').value.trim())}
+  try{const next=await request('https://simhostkf.com/api/forum?'+params);if(id!==sequence)return;
+   if(page>1&&next.total<=(page-1)*next.pageSize){page=Math.max(1,Math.ceil(next.total/next.pageSize));return load()}
+   state=next;render()
+  }catch(e){if(id!==sequence)return;if(e.status===404&&requestedTopic){history.replaceState(null,'',location.pathname);topicId=0;page=1;state=null;await load()}note(explain(e))}
+ }
+ function route(){
+  const match=location.hash.match(/^#topic\/(\d+)$/);topicId=match?Number(match[1]):0;page=1;state=null;note();
+  $('createPanel').hidden=true;$('listView').hidden=!!topicId;$('topicView').hidden=!topicId;
+  if(topicId){$('topicDetail').replaceChildren(node('div','empty',t('Загрузка…','Loading…')));$('replyList').replaceChildren()}else $('topicList').replaceChildren(node('div','empty',t('Загрузка…','Loading…')));
+  load()
+ }
+ window.addEventListener('hashchange',route);
+ $('backTopics').onclick=()=>{location.hash='';};
+ $('forumFilter').onsubmit=e=>{e.preventDefault();page=1;load()};
+ $('categoryFilter').onchange=()=>{page=1;load()};
+ $('newTopic').onclick=()=>{if(!identity.me){openAuth();note(t('Войдите, чтобы создать тему.','Sign in to create a topic.'));return}$('createPanel').hidden=false;topicForm.elements.title.focus();$('createPanel').scrollIntoView({behavior:'smooth',block:'center'})};
+ $('cancelTopic').onclick=()=>$('createPanel').hidden=true;
+ topicForm.onsubmit=async e=>{
+  e.preventDefault();const b=e.submitter;if(b.disabled)return;if(topicAttachment.busy||(!topicForm.elements.body.value.trim()&&!topicAttachment.image)){note(t('Добавьте текст или дождитесь подготовки картинки.','Enter text or wait for your image.'));return}b.disabled=true;note();
+  try{const d=await request('https://simhostkf.com/api/forum',{action:'createTopic',title:topicForm.elements.title.value,category:topicForm.elements.category.value,body:topicForm.elements.body.value,...(topicAttachment.image?{image:topicAttachment.image}:{})});topicForm.reset();topicAttachment.clear();$('createPanel').hidden=true;if(d.id)location.hash='topic/'+d.id;else await load()}
+  catch(err){note(explain(err));if(err.status===401){identity.me='';openAuth()}}finally{b.disabled=false}
+ };
+ replyForm.onsubmit=async e=>{
+  e.preventDefault();const b=e.submitter;if(b.disabled)return;if(replyAttachment.busy||(!replyForm.elements.body.value.trim()&&!replyAttachment.image)){note(t('Добавьте текст или дождитесь подготовки картинки.','Enter text or wait for your image.'));return}b.disabled=true;note();
+  try{await request('https://simhostkf.com/api/forum',{action:'reply',topicId,body:replyForm.elements.body.value,...(replyAttachment.image?{image:replyAttachment.image}:{})});replyForm.reset();replyAttachment.clear();page=Math.ceil(((state?.total||0)+1)/(state?.pageSize||20));await load();note(t('Ответ опубликован.','Reply published.'))}
+  catch(err){note(explain(err));if(err.status===401){identity.me='';openAuth()}}finally{b.disabled=false}
+ };
+ route();
+})();
