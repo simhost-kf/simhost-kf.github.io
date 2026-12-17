@@ -32,15 +32,15 @@
   const r=await SimApi.request(path,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error('request'),{status:r.status,data:d});return d
  }
- function explain(e){return e.status===401?t('Войдите в аккаунт.','Sign in first.'):e.status===403?t('Недостаточно прав.','Permission denied.'):e.status===404?t('Тема или сообщение не найдены.','Topic or reply not found.'):e.status===429?t('Подождите немного перед следующей публикацией.','Please wait before posting again.'):e.status===400?t('Проверьте заполненные поля.','Check the form.'):t('Форум временно недоступен. Обновите страницу для проверки резервного адреса.','Forum unavailable. Reload to check the backup address.')}
+ function explain(e){return e.status===401?t('Войдите в аккаунт.','Sign in first.'):e.status===403?t('Недостаточно прав.','Permission denied.'):e.status===404?t('Тема или сообщение не найдены.','Topic or reply not found.'):e.status===429?t('Подождите немного перед следующей публикацией.','Please wait before posting again.'):e.status===400?t('Проверьте заполненные поля.','Check the form.'):t('Форум временно недоступен. Обновите страницу и попробуйте снова.','Forum unavailable. Reload and try again.')}
  auth.onsubmit=async e=>{
   e.preventDefault();const b=$('authSubmit');if(b.disabled)return;b.disabled=true;$('authNotice').textContent='';
-  try{await request('https://simhostkf.com/api/chat',registering?{action:'register',nick:auth.elements.nick.value.trim(),password:auth.elements.password.value,email:auth.elements.email.value.trim(),adminCode:auth.elements.adminCode.value.trim()}:{action:'login',nick:auth.elements.nick.value.trim(),password:auth.elements.password.value});
-   auth.reset();registering=false;$('authPanel').hidden=true;drawAuth();await load();note(identity.me?t('Вы вошли в аккаунт.','Signed in.'):t('Вход не сохранён браузером. Откройте форум на SimHostKF.com.','Sign-in was not saved. Open forum on SimHostKF.com.'))
+  try{await request('/api/chat',registering?{action:'register',nick:auth.elements.nick.value.trim(),password:auth.elements.password.value,email:auth.elements.email.value.trim(),adminCode:auth.elements.adminCode.value.trim()}:{action:'login',nick:auth.elements.nick.value.trim(),password:auth.elements.password.value});
+   auth.reset();registering=false;$('authPanel').hidden=true;drawAuth();await load();note(identity.me?t('Вы вошли в аккаунт.','Signed in.'):t('Вход не сохранён браузером. Разрешите файлы cookie для сайта и войдите снова.','Sign-in was not saved. Allow cookies for this site and sign in again.'))
   }catch(err){$('authNotice').textContent=err.status===409?t('Этот ник уже занят.','Nickname already taken.'):err.status===401?t('Неверный ник или пароль.','Incorrect nickname or password.'):err.status===403?t('Неверный код регистрации администратора.','Invalid admin registration code.'):err.status===429?t('Слишком много попыток. Повторите через 5 минут.','Too many attempts. Try again in 5 minutes.'):explain(err)}
   finally{b.disabled=false}
  };
- $('forumOut').onclick=async()=>{try{await request('https://simhostkf.com/api/chat',{action:'logout'});identity={me:'',role:'guest',canDelete:false};topicAttachment.clear();replyAttachment.clear();$('createPanel').hidden=true;await load();note(t('Вы вышли из аккаунта.','Signed out.'))}catch(e){note(explain(e))}};
+ $('forumOut').onclick=async()=>{try{await request('/api/chat',{action:'logout'});identity={me:'',role:'guest',canDelete:false};topicAttachment.clear();replyAttachment.clear();$('createPanel').hidden=true;await load();note(t('Вы вышли из аккаунта.','Signed out.'))}catch(e){note(explain(e))}};
  function renderIdentity(){
   $('forumIdentity').textContent=identity.me?identity.me+' · '+role():t('Вы не вошли в аккаунт','You are not signed in');
   $('forumSignIn').hidden=!!identity.me;$('forumOut').hidden=!identity.me;
@@ -57,7 +57,7 @@
   if(!identity.canDelete)return;
   button('delete',action==='deleteTopic'?t('Удалить тему','Delete topic'):t('Удалить ответ','Delete reply'),root,async()=>{
    if(!confirm(action==='deleteTopic'?t('Удалить тему и все её ответы?','Delete this topic and all its replies?'):t('Удалить этот ответ?','Delete this reply?')))return;
-   try{await request('https://simhostkf.com/api/forum',{action,id});if(action==='deleteTopic'){location.hash='';route()}else await load();note(t('Удалено.','Deleted.'))}catch(e){note(explain(e))}
+   try{await request('/api/forum',{action,id});if(action==='deleteTopic'){location.hash='';route()}else await load();note(t('Удалено.','Deleted.'))}catch(e){note(explain(e))}
   });
  }
  function renderAuthor(parent,p){const link=node('a','author-link',undefined,parent);link.href='/profile.html?nick='+encodeURIComponent(p.authorNick);if(p.avatarVersion){const img=node('img','',undefined,link);img.alt='';img.loading='lazy';img.src=SimApi.url('/api/avatar?nick='+encodeURIComponent(p.authorNick)+'&v='+p.avatarVersion)}node('span','author',p.authorNick+(p.displayName?' · '+p.displayName:''),link)}
@@ -93,7 +93,7 @@
   const id=++sequence,requestedTopic=topicId;
   const params=new URLSearchParams({page:String(page)});
   if(requestedTopic)params.set('topic',String(requestedTopic));else{params.set('category',$('categoryFilter').value);params.set('q',$('topicSearch').value.trim())}
-  try{const next=await request('https://simhostkf.com/api/forum?'+params);if(id!==sequence)return;
+  try{const next=await request('/api/forum?'+params);if(id!==sequence)return;
    if(page>1&&next.total<=(page-1)*next.pageSize){page=Math.max(1,Math.ceil(next.total/next.pageSize));return load()}
    state=next;render()
   }catch(e){if(id!==sequence)return;if(e.status===404&&requestedTopic){history.replaceState(null,'',location.pathname);topicId=0;page=1;state=null;await load()}note(explain(e))}
@@ -112,12 +112,12 @@
  $('cancelTopic').onclick=()=>$('createPanel').hidden=true;
  topicForm.onsubmit=async e=>{
   e.preventDefault();const b=e.submitter;if(b.disabled)return;if(topicAttachment.busy||(!topicForm.elements.body.value.trim()&&!topicAttachment.image)){note(t('Добавьте текст или дождитесь подготовки картинки.','Enter text or wait for your image.'));return}b.disabled=true;note();
-  try{const d=await request('https://simhostkf.com/api/forum',{action:'createTopic',title:topicForm.elements.title.value,category:topicForm.elements.category.value,body:topicForm.elements.body.value,...(topicAttachment.image?{image:topicAttachment.image}:{})});topicForm.reset();topicAttachment.clear();$('createPanel').hidden=true;if(d.id)location.hash='topic/'+d.id;else await load()}
+  try{const d=await request('/api/forum',{action:'createTopic',title:topicForm.elements.title.value,category:topicForm.elements.category.value,body:topicForm.elements.body.value,...(topicAttachment.image?{image:topicAttachment.image}:{})});topicForm.reset();topicAttachment.clear();$('createPanel').hidden=true;if(d.id)location.hash='topic/'+d.id;else await load()}
   catch(err){note(explain(err));if(err.status===401){identity.me='';openAuth()}}finally{b.disabled=false}
  };
  replyForm.onsubmit=async e=>{
   e.preventDefault();const b=e.submitter;if(b.disabled)return;if(replyAttachment.busy||(!replyForm.elements.body.value.trim()&&!replyAttachment.image)){note(t('Добавьте текст или дождитесь подготовки картинки.','Enter text or wait for your image.'));return}b.disabled=true;note();
-  try{await request('https://simhostkf.com/api/forum',{action:'reply',topicId,body:replyForm.elements.body.value,...(replyAttachment.image?{image:replyAttachment.image}:{})});replyForm.reset();replyAttachment.clear();page=Math.ceil(((state?.total||0)+1)/(state?.pageSize||20));await load();note(t('Ответ опубликован.','Reply published.'))}
+  try{await request('/api/forum',{action:'reply',topicId,body:replyForm.elements.body.value,...(replyAttachment.image?{image:replyAttachment.image}:{})});replyForm.reset();replyAttachment.clear();page=Math.ceil(((state?.total||0)+1)/(state?.pageSize||20));await load();note(t('Ответ опубликован.','Reply published.'))}
   catch(err){note(explain(err));if(err.status===401){identity.me='';openAuth()}}finally{b.disabled=false}
  };
  route();
