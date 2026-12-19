@@ -2,7 +2,7 @@
  const $=id=>document.getElementById(id),live=$('trackerLive'),fallback=$('trackerFallback'),banner=$('trackerBanner');
  if(!live||!fallback||!banner)return;
  let last=null,busy=false,retryTimer=0,failures=0;
- const endpoints=['https://simhostkf.com/api/tracker','https://simhost-kf.graciousdrake8.chatgpt.site/api/tracker'];
+ const endpoints=['https://nihron19.pythonanywhere.com/api/tracker','https://simhostkf.com/api/tracker','https://simhost-kf.graciousdrake8.chatgpt.site/api/tracker'];
  const cacheKey='simhostTrackerV1',valid=d=>d&&Number.isInteger(d.count)&&Number.isInteger(d.max)&&d.count>=0&&d.max>0&&typeof d.map==='string'&&Number.isFinite(d.fetchedAt);
  const recent=d=>valid(d)&&Date.now()-d.fetchedAt>=-60000&&Date.now()-d.fetchedAt<1800000;
  const en=()=>document.documentElement.lang==='en',tr=(ru,eng)=>en()?eng:ru;
@@ -44,9 +44,16 @@
   clearTimeout(retryTimer);busy=true;retryLabel();
   let stale=null;
   try{
-   for(const url of endpoints){
-    try{const d=await request(url);if(d.stale||Date.now()-d.fetchedAt>180000){if(!stale||d.fetchedAt>stale.fetchedAt)stale=d;continue}last=d;paint(d);try{localStorage.setItem(cacheKey,JSON.stringify(d))}catch{}failures=0;return}catch{}
-   }
+   const freshness=d=>d.stale||Date.now()-d.fetchedAt>180000;
+   const withNames=d=>d.count===0||Array.isArray(d.nicks)&&d.nicks.length>0;
+   const requests=endpoints.map(request);
+   let fast=null;try{fast=await Promise.any(requests.map(p=>p.then(d=>{if(freshness(d)||!withNames(d))throw Error('incomplete data');return d}))) }catch{}
+   const results=fast?[{status:'fulfilled',value:fast}]:await Promise.allSettled(requests);
+   const available=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
+   available.sort((a,b)=>Number(freshness(a))-Number(freshness(b))||Number(withNames(b))-Number(withNames(a))||b.fetchedAt-a.fetchedAt);
+   const d=available[0];
+   if(d&&!freshness(d)){last=d;paint(d);try{localStorage.setItem(cacheKey,JSON.stringify(d))}catch{}failures=0;return}
+   if(d)stale=d;
    if(stale&&(!last||stale.fetchedAt>=last.fetchedAt))last=stale;
    unavailable();failures++;retryTimer=setTimeout(refresh,failures===1?10000:30000);
   }finally{busy=false;retryLabel()}

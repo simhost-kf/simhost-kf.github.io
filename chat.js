@@ -53,12 +53,12 @@ el('cancelReply').onclick=()=>answer(null);
 function draw(){controls();
  nick.placeholder=tr('Твой ник','Your nickname');body.placeholder=tr('Например, интересно ли играть одному?','Is the game fun solo?');nick.setAttribute('aria-label',nick.placeholder);body.setAttribute('aria-label',tr('Сообщение','Message'));
  if(parent)answer(parent);
- const bottom=talk.scrollHeight-talk.scrollTop-talk.clientHeight<45,old=talk.scrollTop;
+ const bottom=talk.scrollHeight-talk.scrollTop-talk.clientHeight<45||!talk.querySelector('article'),old=talk.scrollTop;
  talk.replaceChildren();
  el('older').hidden=!data?.more;
  if(!data){node('p',offline?tr('Нет связи. Обновите страницу и попробуйте снова.','Offline. Reload and try again.'):tr('Загрузка…','Loading…'),talk);return}
  const pin=el('pinnedMessage');pin.replaceChildren();pin.hidden=!data.pinned;
- if(data.pinned){node('strong',tr('Закреплено','Pinned')+' · '+data.pinned.nick,pin);node('p',data.pinned.body,pin);if(data.pinned.hasImage)SimImage.show(pin,'chat',data.pinned.id);if(staff())node('button',tr('Открепить','Unpin'),pin).onclick=()=>adminAction({action:'unpin'})}
+ if(data.pinned){node('strong',tr('Закреплено','Pinned')+' · '+data.pinned.nick,pin);SimText.render(node('p','',pin),data.pinned.body);if(data.pinned.hasImage)SimImage.show(pin,'chat',data.pinned.id);if(staff())node('button',tr('Открепить','Unpin'),pin).onclick=()=>adminAction({action:'unpin'})}
  drawAdmin();
  if(!data.rows.length)node('p',tr('Начни разговор — напиши первым!','Start the conversation!'),talk);
  for(const m of data.rows){
@@ -67,7 +67,7 @@ function draw(){controls();
  node('strong',m.nick+(m.guest?tr(' · гость',' · guest'):m.displayName?' · '+m.displayName:''),author).className='name-'+(m.role||'player');node('time',when(m.created),a);
  if(roleLabel(m.role))node('span',roleLabel(m.role),a).className='role-mark';
  if(m.author)node('blockquote',m.author+(m.guestQuote?tr(' · гость',' · guest'):'')+' · '+m.quote,a);
- if(m.body)node('div',m.body,a).className='body';if(m.hasImage)SimImage.show(a,'chat',m.id);
+ if(m.body){const content=node('div','',a);content.className='body';SimText.render(content,m.body)}if(m.hasImage)SimImage.show(a,'chat',m.id);
  if(m.edited)node('span',tr('Исправлено модератором','Edited by moderator')+' · '+(m.editedBy||''),a).className='edited-mark';
  node('button',tr('Ответить','Reply'),a).onclick=()=>answer(m);
  if(staff())node('button',tr('Исправить','Edit'),a).onclick=()=>{editing=m;el('editAuthor').textContent=m.nick;editBody.value=m.body;el('editStatus').textContent='';editDialog.showModal();editBody.focus()};
@@ -78,6 +78,7 @@ function draw(){controls();
  if(m.mine||staff())node('button',tr('Удалить','Delete'),a).onclick=()=>{if(confirm(tr('Удалить сообщение?','Delete this message?')))post({remove:m.id})}
  }
  talk.scrollTop=bottom?talk.scrollHeight:old;
+ if(bottom){requestAnimationFrame(()=>{talk.scrollTop=talk.scrollHeight});for(const img of talk.querySelectorAll('img'))if(!img.complete)img.addEventListener('load',()=>{if(talk.scrollHeight-talk.scrollTop-talk.clientHeight<350)talk.scrollTop=talk.scrollHeight},{once:true})}
 }
 async function api(payload,cursor){
  const r=await SimApi.request('/api/chat?before='+(cursor||0),{cache:'no-store',credentials:'include',headers:{'X-Chat-Key':guestKey,'Content-Type':'application/json'},method:payload?'POST':'GET',body:payload?JSON.stringify(payload):undefined});

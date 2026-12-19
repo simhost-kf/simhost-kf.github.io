@@ -87,15 +87,36 @@ const perks=[
 
 const $=id=>document.getElementById(id),level=$('level');
 try{level.value=Math.min(15,Math.max(1,Number(localStorage.kflvl)||1))}catch{}
+
+const unlocks=[
+ ['MP7M2','UMP-45','HEAL GRENADELAUNCHER','LR300','ACIDGUN'],
+ ['EmpireSword','DeadlyChainsaw','BloodScythe','ThunderHammer','DragonSlayer Sword'],
+ ['RPK16','PKP Pecheneg','SCAR19','M134Minigun','KORD'],
+ ['VSS','CHEYTAC','AW50','M82','V94'],
+ ['AFS','Remington870','Protecta','KS-23','Binacchi'],
+ ['M16m203 + FireAxe','HeavyFlamer','M202','Incinerator Cannon','РПО'],
+ ['M72 + SmallPipeBomb + BanHammer','RCIED + GLA87','ATmine + RPG7','Stinger','Javelin'],
+ ['Executioners','GoldJudges','M29S','Jacal&Cassul','RSH-12'],
+ ['Atomizer + G. Container + AlienPipeBomb + Frezzer Gun','Gauss Sabot','Plasma Coil','Rail Cannon','Dark Matter Gun']
+];
+const choice=$('perkChoice');
+let selectedPerk=0;try{selectedPerk=Math.min(8,Math.max(0,Number(localStorage.kfperk)||0))}catch{}
+function perkOptions(){
+ choice.replaceChildren(...perks.map((p,i)=>new Option(p[Number(en)],i)));choice.value=String(selectedPerk)
+}
+choice.onchange=()=>{selectedPerk=Number(choice.value);try{localStorage.kfperk=selectedPerk}catch{} progress()};
 function progress(){
  const n=+level.value,next=[11,12,13,14,15].find(x=>x>n);
  $('num').textContent=n+' / 15';
  $('next').textContent=next?(en?'Next unlock at level ':'Следующее открытие на уровне ')+next:(en?'Max level':'Максимальный уровень');
+ const list=$('weaponUnlocks');list.replaceChildren();
+ unlocks[selectedPerk].forEach((weapon,i)=>{const lvl=i+11,li=document.createElement('li');li.className=n>=lvl?'unlocked':'locked';if(n===lvl)li.classList.add('current');const label=document.createElement('b');label.textContent=lvl;const title=document.createElement('span');title.textContent=weapon;const status=document.createElement('small');status.textContent=n>=lvl?(en?'Unlocked':'Открыто'):(en?'Locked':'Закрыто');li.append(label,title,status);list.append(li)});
+ $('weaponAtLevel').textContent=n>=11?(en?'Unlocked at this level: ':'Открывается на этом уровне: ')+unlocks[selectedPerk][n-11]:(en?'Special weapons unlock from level 11.':'Спецоружие открывается с 11 уровня.');
  try{localStorage.kflvl=n}catch{}
 }
 level.oninput=progress;
 function render(){
- progress();
+ perkOptions();progress();
  const cards=$('cards');
  const open=Array.from(cards.children,d=>d.open);
  cards.innerHTML=perks.map((p,i)=>`<details${open[i]?' open':''}><summary><span aria-hidden="true" class="emblem ${[1,3,6,8].includes(p[4])?'deep':''}" style="background-position:-5px -${7+70*p[4]}px"></span>${p[+en]}</summary><div class="info"><p>${p[2+Number(en)]}</p><div class="special"><b>${en?'Specialisation':'Специализация'}</b>${p[5+Number(en)]}</div></div></details>`).join('');
