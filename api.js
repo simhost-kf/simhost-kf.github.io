@@ -10,7 +10,7 @@ function pathOnly(path){
 }
 function url(path){return origin+pathOnly(path)}
 async function request(path,init={}){
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),pathOnly(path)==='/api/profile'&&init.method==='POST'?120000:20000);
  try{
   const r=await fetch(url(path),{...init,credentials:'include',cache:'no-store',redirect:'error',signal:ctrl.signal});
   if(!r.headers.get('content-type')?.includes('application/json'))throw new Error('Invalid API response');
