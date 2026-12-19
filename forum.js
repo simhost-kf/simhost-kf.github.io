@@ -133,14 +133,14 @@
    renderPager('listPager',state.total,state.pageSize,state.page)
   }
  }
- async function load(){
+ async function load(attempt=0){
   const id=++sequence,requestedTopic=topicId;
   const params=new URLSearchParams({page:String(page)});
   if(requestedTopic)params.set('topic',String(requestedTopic));else{params.set('category',$('categoryFilter').value);params.set('q',$('topicSearch').value.trim())}
   try{const next=await request('/api/forum?'+params);if(id!==sequence)return;
    if(page>1&&next.total<=(page-1)*next.pageSize){page=Math.max(1,Math.ceil(next.total/next.pageSize));return load()}
-   state=next;render()
-  }catch(e){if(id!==sequence)return;if(e.status===404&&requestedTopic){history.replaceState(null,'',location.pathname);topicId=0;page=1;state=null;await load()}note(explain(e))}
+   state=next;render();if($('forumNotice').dataset.loadError==='1'){note();delete $('forumNotice').dataset.loadError}
+  }catch(e){if(id!==sequence)return;if(e.status===404&&requestedTopic){history.replaceState(null,'',location.pathname);topicId=0;page=1;state=null;await load();return}const host=$('forumNotice');host.dataset.loadError='1';note(explain(e));if(!state){const root=$(requestedTopic?'topicDetail':'topicList');root.replaceChildren(node('div','empty',t('Не удалось загрузить данные.','Could not load data.')))}button('secondary',t('Повторить загрузку','Retry loading'),host,()=>load());if(attempt===0&&(!e.status||e.status>=500))setTimeout(()=>{if(id===sequence&&!document.hidden)load(1)},3500)}
  }
  function route(){
   const match=location.hash.match(/^#topic\/(\d+)$/);topicId=match?Number(match[1]):0;page=1;state=null;note();
