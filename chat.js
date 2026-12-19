@@ -68,9 +68,9 @@ function draw(){controls();
  if(roleLabel(m.role))node('span',roleLabel(m.role),a).className='role-mark';
  if(m.author)node('blockquote',m.author+(m.guestQuote?tr(' · гость',' · guest'):'')+' · '+m.quote,a);
  if(m.body){const content=node('div','',a);content.className='body';SimText.render(content,m.body)}if(m.hasImage)SimImage.show(a,'chat',m.id);
- if(m.edited)node('span',tr('Исправлено модератором','Edited by moderator')+' · '+(m.editedBy||''),a).className='edited-mark';
+ if(m.edited)node('span',tr('Изменено','Edited')+' · '+(m.editedBy||''),a).className='edited-mark';
  node('button',tr('Ответить','Reply'),a).onclick=()=>answer(m);
- if(staff())node('button',tr('Исправить','Edit'),a).onclick=()=>{editing=m;el('editAuthor').textContent=m.nick;editBody.value=m.body;el('editStatus').textContent='';editDialog.showModal();editBody.focus()};
+ if(m.canEdit??(staff()&&!data?.blocked&&(m.mine||m.role!=='owner')))node('button',tr('Редактировать','Edit'),a).onclick=()=>{editing=m;el('editAuthor').textContent=m.nick;editBody.required=!m.hasImage;editBody.value=m.body;el('editStatus').textContent='';editDialog.showModal();editBody.focus()};
  if(staff()){
  node('button',data.pinned?.id===m.id?tr('Открепить','Unpin'):tr('Закрепить','Pin'),a).onclick=()=>adminAction({action:data.pinned?.id===m.id?'unpin':'pin',messageId:m.id});
  if(!m.mine&&m.role!=='owner')node('button',tr('Блокировка','Block'),a).onclick=()=>openBan({messageId:m.id,nick:m.nick});
@@ -112,10 +112,10 @@ el('cancelEdit').onclick=()=>editDialog.close();
  editDialog.addEventListener('close',()=>{editing=null;el('editStatus').textContent=''});
  editForm.onsubmit=async e=>{
  e.preventDefault();
- if(!editing||!editBody.value.trim())return;
+ if(!editing||(!editBody.value.trim()&&!editing.hasImage))return;
  const submit=editForm.querySelector('[type=submit]');submit.disabled=true;
- try{await api({edit:editing.id,body:editBody.value.trim(),asAccount:true});editDialog.close();await load(before,true)}
- catch(err){el('editStatus').textContent=err===403?tr('Нет прав модератора','Moderator access required'):tr('Не удалось сохранить','Could not save')}
+ try{await api({edit:editing.id,body:editBody.value.trim(),asAccount:!!data?.me});editDialog.close();await load(before,true)}
+ catch(err){el('editStatus').textContent=err==='blocked'?tr('Вы заблокированы в чате','You are blocked from chat'):err===403?tr('Нет прав на редактирование','Permission denied'):err===404?tr('Сообщение удалено','Message deleted'):tr('Не удалось сохранить','Could not save')}
  finally{submit.disabled=false}
  };
  el('moderatorForm').onsubmit=async e=>{
