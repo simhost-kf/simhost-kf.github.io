@@ -103,7 +103,7 @@ const unlocks=[
 let selectedPerk=0;try{selectedPerk=Math.min(8,Math.max(0,Math.floor(Number(localStorage.kfperk)||0)))}catch{}
 function selectPerk(i){
  selectedPerk=i;try{localStorage.kfperk=i}catch{}
- for(const [j,card] of Array.from($('cards').children).entries()){const active=j===i;card.classList.toggle('selected-perk',active);if(active)card.querySelector('summary').setAttribute('aria-current','true');else card.querySelector('summary').removeAttribute('aria-current')}
+ for(const [j,card] of Array.from($('cards').children).entries()){const active=j===i;card.open=active;card.classList.toggle('selected-perk',active);if(active)card.querySelector('summary').setAttribute('aria-current','true');else card.querySelector('summary').removeAttribute('aria-current')}
  progress();
 }
 function progress(){
@@ -119,9 +119,8 @@ function progress(){
 level.oninput=progress;
 function render(){
  const cards=$('cards');
- const open=Array.from(cards.children,d=>d.open);
- cards.innerHTML=perks.map((p,i)=>`<details${open[i]?' open':''}><summary><span aria-hidden="true" class="emblem ${[1,3,6,8].includes(p[4])?'deep':''}" style="background-position:-5px -${7+70*p[4]}px"></span>${p[+en]}</summary><div class="info"><p>${p[2+Number(en)]}</p><div class="special"><b>${en?'Specialisation':'Специализация'}</b>${p[5+Number(en)]}</div></div></details>`).join('');
- for(const [i,card] of Array.from(cards.children).entries())card.querySelector('summary').addEventListener('click',()=>selectPerk(i));
+ cards.innerHTML=perks.map((p,i)=>`<details${i===selectedPerk?' open':''}><summary><span aria-hidden="true" class="emblem ${[1,3,6,8].includes(p[4])?'deep':''}" style="background-position:-5px -${7+70*p[4]}px"></span>${p[+en]}</summary><div class="info"><p>${p[2+Number(en)]}</p><div class="special"><b>${en?'Specialisation':'Специализация'}</b>${p[5+Number(en)]}</div></div></details>`).join('');
+ for(const [i,card] of Array.from(cards.children).entries())card.querySelector('summary').addEventListener('click',e=>{e.preventDefault();selectPerk(i)});
  selectPerk(selectedPerk);
 }
 render();
