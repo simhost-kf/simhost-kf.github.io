@@ -2,7 +2,7 @@
  const $=id=>document.getElementById(id),live=$('trackerLive'),fallback=$('trackerFallback'),banner=$('trackerBanner');
  if(!live||!fallback||!banner)return;
  let last=null,busy=false,retryTimer=0,failures=0;
- const endpoints=['https://nihron19.pythonanywhere.com/api/tracker','https://simhostkf.com/api/tracker','https://simhost-kf.graciousdrake8.chatgpt.site/api/tracker'];
+ const endpoints=['https://simhostkf.com/api/tracker','https://simhost-kf.graciousdrake8.chatgpt.site/api/tracker'];
  const cacheKey='simhostTrackerV1',valid=d=>d&&Number.isInteger(d.count)&&Number.isInteger(d.max)&&d.count>=0&&d.max>0&&typeof d.map==='string'&&Number.isFinite(d.fetchedAt);
  const recent=d=>valid(d)&&Date.now()-d.fetchedAt>=-60000&&Date.now()-d.fetchedAt<1800000;
  const en=()=>document.documentElement.lang==='en',tr=(ru,eng)=>en()?eng:ru;
