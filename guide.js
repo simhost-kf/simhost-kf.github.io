@@ -109,6 +109,9 @@ function selectPerk(i){
 function progress(){
  $('selectedPerkName').textContent=perks[selectedPerk][Number(en)];
  const n=+level.value,next=[11,12,13,14,15].find(x=>x>n);
+ const color=n<=5?'#f0443e':n<=10?'#f0ce39':({11:'#4bd46a',12:'#ff952c',13:'#31d9d0',14:'#b57bff',15:'#ffffff'}[n]||'#f0443e');
+ const section=$('perks');section.style.setProperty('--perk-color',color);
+ section.style.setProperty('--perk-fill',((n-1)/14*100)+'%');
  $('num').textContent=n+' / 15';
  $('next').textContent=next?(en?'Next unlock at level ':'Следующее открытие на уровне ')+next:(en?'Max level':'Максимальный уровень');
  const list=$('weaponUnlocks');list.replaceChildren();
