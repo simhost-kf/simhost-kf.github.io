@@ -69,7 +69,7 @@
  }
  function pinButton(root,p){button('secondary',p.pinned?t('Открепить','Unpin'):t('📌 Закрепить','📌 Pin'),root,()=>mutate({action:p.pinned?'unpinTopic':'pinTopic',id:p.id},t('Готово.','Done.')))}
  const dialog=node('dialog','forum-modal',undefined,document.body);
- function openModal(heading,fields,onSave){
+ function openModal(heading,fields,onSave,saveLabel=t('Сохранить','Save')){
   dialog.replaceChildren();node('h2','',heading,dialog);const form=node('form','form',undefined,dialog);const inputs={};
   for(const f of fields){
    const label=node('label','',undefined,form);node('span','',f.label,label);
@@ -78,7 +78,7 @@
    if(f.max)input.maxLength=f.max;if(f.multiline)input.rows=7;input.value=f.value??'';input.required=!!f.required;inputs[f.key]=input;
   }
   const status=node('p','form-note','',form);const row=node('div','forum-actions',undefined,form);
-  const save=node('button','primary',t('Сохранить','Save'),row);save.type='submit';button('secondary',t('Отмена','Cancel'),row,()=>dialog.close());
+  const save=node('button','action',saveLabel,row);save.type='submit';button('secondary',t('Отмена','Cancel'),row,()=>dialog.close());
   form.onsubmit=async e=>{e.preventDefault();save.disabled=true;status.textContent='';try{await onSave(Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value])));dialog.close();await load();note(t('Готово.','Done.'))}catch(e){status.textContent=explain(e)}finally{save.disabled=false}};
   dialog.showModal();Object.values(inputs)[0]?.focus()
  }
@@ -88,7 +88,7 @@
   openModal(t('Редактировать','Edit'),fields,v=>request('/api/forum',{action:original?'editTopic':'editPost',id:p.id,...v}))
  }
  function banUser(nick=''){
-  openModal(t('Блокировка на форуме','Forum ban'),[{key:'target',label:t('Ник игрока','Nickname'),value:nick,max:24,required:true},{key:'minutes',label:t('Срок','Duration'),value:'60',options:[['10',t('10 минут','10 minutes')],['60',t('1 час','1 hour')],['1440',t('1 день','1 day')],['10080',t('7 дней','7 days')],['0',t('Навсегда','Permanent')]]},{key:'reason',label:t('Причина','Reason'),max:160}],v=>request('/api/forum',{action:'banUser',...v,minutes:Number(v.minutes)}))
+  openModal(t('Блокировка на форуме','Forum ban'),[{key:'target',label:t('Ник игрока','Nickname'),value:nick,max:24,required:true},{key:'minutes',label:t('Срок','Duration'),value:'60',options:[['10',t('10 минут','10 minutes')],['60',t('1 час','1 hour')],['1440',t('1 день','1 day')],['10080',t('7 дней','7 days')],['0',t('Навсегда','Permanent')]]},{key:'reason',label:t('Причина','Reason'),max:160}],v=>request('/api/forum',{action:'banUser',...v,minutes:Number(v.minutes)}),t('Заблокировать','Ban'))
  }
  function postActions(root,p,original){
   if(!(identity.features>=2))return;
