@@ -25,7 +25,7 @@
   if(d.mapImage){if(mapImage.getAttribute('src')!==d.mapImage){mapImage.hidden=true;$('trackerNoImage').hidden=false;mapImage.src=d.mapImage}}
   else{mapImage.removeAttribute('src');mapImage.hidden=true;$('trackerNoImage').hidden=false}
   $('trackerNicks').replaceChildren(...(Array.isArray(d.nicks)?d.nicks.map(n=>{const li=document.createElement('li');li.textContent=n;return li}):[]));
-  $('trackerEmpty').textContent=d.count===0?tr('Сейчас на сервере нет игроков.','No players online.'):d.nicks?.length?d.nicks.length<d.count?tr('GameTracker показывает не всех игроков.','GameTracker does not list all players.'):'':tr('Ники пока недоступны в GameTracker.','Player names are currently unavailable.');
+  $('trackerEmpty').textContent=d.status==='offline'?tr('Сервер не в сети.','Server offline.'):d.count===0?tr('Сейчас на сервере нет игроков.','No players online.'):d.nicks?.length?d.nicks.length<d.count?tr('GameTracker показывает не всех игроков.','GameTracker does not list all players.'):'':tr('Ники пока недоступны в GameTracker.','Player names are currently unavailable.');
   if(d.graph){$('trackerHistory').hidden=false;if(graph.getAttribute('src')!==d.graph)graph.src=d.graph}else $('trackerHistory').hidden=true;
   const time=new Date(d.fetchedAt).toLocaleTimeString(en()?'en-GB':'ru-RU',{hour:'2-digit',minute:'2-digit'});
   $('trackerTime').textContent=(d.stale?tr('Последние доступные данные, ','Last available data, '):tr('Получено из GameTracker в ','Received from GameTracker at '))+time+' · '+tr('обновление каждые 2 мин.','refresh every 2 min.');
@@ -36,7 +36,7 @@
  retry.onclick=()=>{clearTimeout(retryTimer);refresh()};$('trackerFallbackText').after(retry);
  function retryLabel(){retry.textContent=busy?tr('Обновление…','Refreshing…'):tr('Обновить данные','Refresh data');retry.disabled=busy}
  async function request(url){
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000);
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),url.includes("pythonanywhere.com")?18000:9000);
   try{const r=await fetch(url,{cache:'no-store',credentials:'omit',signal:ctrl.signal});if(!r.ok)throw Error('tracker');const d=await r.json();if(!recent(d))throw Error('invalid tracker data');return d}finally{clearTimeout(timer)}
  }
  async function refresh(){
@@ -45,14 +45,14 @@
   let stale=null;
   try{
    const freshness=d=>d.stale||Date.now()-d.fetchedAt>180000;
-   const withNames=d=>d.count===0||Array.isArray(d.nicks)&&d.nicks.length>0;
+   const withNames=d=>d.count===0||Array.isArray(d.nicks)&&d.nicks.length>=d.count;
    const requests=endpoints.map(request);
    let fast=null;try{fast=await Promise.any(requests.map(p=>p.then(d=>{if(freshness(d)||!withNames(d))throw Error('incomplete data');return d}))) }catch{}
    const results=fast?[{status:'fulfilled',value:fast}]:await Promise.allSettled(requests);
    const available=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
-   available.sort((a,b)=>Number(freshness(a))-Number(freshness(b))||Number(withNames(b))-Number(withNames(a))||b.fetchedAt-a.fetchedAt);
+   available.sort((a,b)=>Number(freshness(a))-Number(freshness(b))||Number(withNames(b))-Number(withNames(a))||(b.nicks?.length||0)-(a.nicks?.length||0)||b.fetchedAt-a.fetchedAt);
    const d=available[0];
-   if(d&&!freshness(d)){last=d;paint(d);try{localStorage.setItem(cacheKey,JSON.stringify(d))}catch{}failures=0;return}
+   if(d&&!freshness(d)){last=d;paint(d);try{localStorage.setItem(cacheKey,JSON.stringify(d))}catch{}failures=0;if(!withNames(d))retryTimer=setTimeout(refresh,30000);return}
    if(d)stale=d;
    if(stale&&(!last||stale.fetchedAt>=last.fetchedAt))last=stale;
    unavailable();failures++;retryTimer=setTimeout(refresh,failures===1?10000:30000);
