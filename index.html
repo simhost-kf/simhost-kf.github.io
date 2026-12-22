@@ -341,4 +341,4 @@ function translate(){document.documentElement.lang=en?'en':'ru';lang.textContent
 try{en=localStorage.simhostLang==='en'}catch{}translate();
 lang.onclick=()=>{en=!en;translate();render();try{localStorage.simhostLang=document.documentElement.lang}catch{}};
 for(const id of ['copy','cmd'])document.getElementById(id).onclick=async()=>{const s=(id==='cmd'?'open ':'')+'185.97.254.214:7707';try{await navigator.clipboard.writeText(s);toast.textContent=en?'Copied':'Скопировано';clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',1800)}catch{prompt(en?'Copy':'Скопируй',s)}}
-</script><script src="guide.js?v=28"></script><script src="/api.js?v=2"></script><script src="/attachments.js?v=50"></script><script src="/richtext.js?v=1"></script><script src="chat.js?v=53"></script><script src="ghost.js?v=3"></script><script src="monitor.js?v=6"></script></body></html>
+</script><script src="guide.js?v=29"></script><script src="/api.js?v=4"></script><script src="/attachments.js?v=50"></script><script src="/richtext.js?v=1"></script><script src="chat.js?v=53"></script><script src="ghost.js?v=3"></script><script src="monitor.js?v=6"></script></body></html>
