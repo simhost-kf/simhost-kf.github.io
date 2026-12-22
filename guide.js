@@ -100,6 +100,7 @@ const unlocks=[
  ['Atomizer + G. Container + AlienPipeBomb + Frezzer Gun','Gauss Sabot','Plasma Coil','Rail Cannon','Dark Matter Gun']
 ];
 
+const weaponIcons=[[[37],[38],[39],[40],[41]],[[0],[1],[2],[3],[4]],[[5],[6],[7],[8],[9]],[[42],[43],[44],[45],[46]],[[47],[48],[49],[50],[51]],[[27,null],[28],[29],[30],[31]],[[10,11,12],[13,14],[15,16],[17],[18]],[[32],[33],[34],[35],[36]],[[21,22,19,20],[23],[24],[25],[26]]];
 let selectedPerk=0;try{selectedPerk=Math.min(8,Math.max(0,Math.floor(Number(localStorage.kfperk)||0)))}catch{}
 function selectPerk(i){
  selectedPerk=i;try{localStorage.kfperk=i}catch{}
@@ -115,7 +116,7 @@ function progress(){
  $('num').textContent=n+' / 15';
  $('next').textContent=next?(en?'Next unlock at level ':'Следующее открытие на уровне ')+next:(en?'Max level':'Максимальный уровень');
  const list=$('weaponUnlocks');list.replaceChildren();
- unlocks[selectedPerk].forEach((weapon,i)=>{const lvl=i+11,li=document.createElement('li');li.className=n>=lvl?'unlocked':'locked';if(n===lvl)li.classList.add('current');const label=document.createElement('b');label.textContent=lvl;const title=document.createElement('span');title.textContent=weapon;const status=document.createElement('small');status.textContent=n>=lvl?(en?'Unlocked':'Открыто'):(en?'Locked':'Закрыто');li.append(label,title,status);list.append(li)});
+ unlocks[selectedPerk].forEach((weapon,i)=>{const lvl=i+11,li=document.createElement('li');li.className=n>=lvl?'unlocked':'locked';if(n===lvl)li.classList.add('current');const label=document.createElement('b');label.textContent=lvl;const title=document.createElement('div');title.className='weapon-items';weapon.split(' + ').forEach((name,j)=>{const entry=document.createElement('div');entry.className='weapon-entry';const icon=document.createElement('span');icon.className='weapon-icon';icon.setAttribute('aria-hidden','true');const id=weaponIcons[selectedPerk][i][j];if(id==null){icon.classList.add('missing');icon.title=en?'Icon not available':'Нет иконки'}else{icon.style.backgroundPosition=(id%8/7*100)+'% '+(Math.floor(id/8)/6*100)+'%'}const text=document.createElement('span');text.className='weapon-name';text.textContent=name;entry.append(icon,text);title.append(entry)});const status=document.createElement('small');status.textContent=n>=lvl?(en?'Unlocked':'Открыто'):(en?'Locked':'Закрыто');li.append(label,title,status);list.append(li)});
  $('weaponAtLevel').textContent=n>=11?(en?'Unlocked at this level: ':'Открывается на этом уровне: ')+unlocks[selectedPerk][n-11]:(en?'Special weapons unlock from level 11.':'Спецоружие открывается с 11 уровня.');
  try{localStorage.kflvl=n}catch{}
 }
@@ -127,3 +128,4 @@ function render(){
  selectPerk(selectedPerk);
 }
 render();
+

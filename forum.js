@@ -69,7 +69,7 @@
  }
  function pinButton(root,p){button('secondary',p.pinned?t('Открепить','Unpin'):t('📌 Закрепить','📌 Pin'),root,()=>mutate({action:p.pinned?'unpinTopic':'pinTopic',id:p.id},t('Готово.','Done.')))}
  const dialog=node('dialog','forum-modal',undefined,document.body);
- function openModal(heading,fields,onSave,saveLabel=t('Сохранить','Save')){
+ function openModal(heading,fields,onSave,saveLabel=t('Сохранить','Save'),imageOptions=null){
   dialog.replaceChildren();node('h2','',heading,dialog);const form=node('form','form',undefined,dialog);const inputs={};
   for(const f of fields){
    const label=node('label','',undefined,form);node('span','',f.label,label);
@@ -77,15 +77,17 @@
    if(f.options)for(const [value,title] of f.options){const o=node('option','',title,input);o.value=value}
    if(f.max)input.maxLength=f.max;if(f.multiline)input.rows=7;input.value=f.value??'';input.required=!!f.required;inputs[f.key]=input;
   }
+  const attachment=imageOptions?SimImage.make(form):null;
+  if(imageOptions?.hasImage)node('small','form-note',t('Существующая картинка сохранится, если не выбрать новую.','The existing image will be kept unless you choose a new one.'),form);
   const status=node('p','form-note','',form);const row=node('div','forum-actions',undefined,form);
   const save=node('button','action',saveLabel,row);save.type='submit';button('secondary',t('Отмена','Cancel'),row,()=>dialog.close());
-  form.onsubmit=async e=>{e.preventDefault();save.disabled=true;status.textContent='';try{await onSave(Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value])));dialog.close();await load();note(t('Готово.','Done.'))}catch(e){status.textContent=explain(e)}finally{save.disabled=false}};
+  form.onsubmit=async e=>{e.preventDefault();status.textContent='';if(attachment?.busy){status.textContent=t('Дождитесь подготовки картинки.','Wait for the image to finish processing.');return}if(attachment&&!inputs.body.value.trim()&&!attachment.image&&!imageOptions.hasImage){status.textContent=t('Добавьте текст или картинку.','Enter text or add an image.');return}save.disabled=true;try{const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]));if(attachment?.image)values.image=attachment.image;await onSave(values);dialog.close();await load();note(t('Готово.','Done.'))}catch(e){status.textContent=explain(e)}finally{save.disabled=false}};
   dialog.showModal();Object.values(inputs)[0]?.focus()
  }
  function editPost(p,original){
   const fields=[];if(original){fields.push({key:'title',label:t('Название','Title'),value:p.title,max:120,required:true},{key:'category',label:t('Категория','Category'),value:p.category,options:Object.keys(cats).map(k=>[k,category(k)])})}
-  fields.push({key:'body',label:t('Текст','Text'),multiline:true,value:p.body,max:original?6000:4000,required:!p.hasImage});
-  openModal(t('Редактировать','Edit'),fields,v=>request('/api/forum',{action:original?'editTopic':'editPost',id:p.id,...v}))
+  fields.push({key:'body',label:t('Текст','Text'),multiline:true,value:p.body,max:original?6000:4000,required:!(identity.features>=3)&&!p.hasImage});
+  openModal(t('Редактировать','Edit'),fields,v=>request('/api/forum',{action:original?'editTopic':'editPost',id:p.id,...v}),t('Сохранить','Save'),identity.features>=3?{hasImage:!!p.hasImage}:null)
  }
  function banUser(nick=''){
   openModal(t('Блокировка на форуме','Forum ban'),[{key:'target',label:t('Ник игрока','Nickname'),value:nick,max:24,required:true},{key:'minutes',label:t('Срок','Duration'),value:'60',options:[['10',t('10 минут','10 minutes')],['60',t('1 час','1 hour')],['1440',t('1 день','1 day')],['10080',t('7 дней','7 days')],['0',t('Навсегда','Permanent')]]},{key:'reason',label:t('Причина','Reason'),max:160}],v=>request('/api/forum',{action:'banUser',...v,minutes:Number(v.minutes)}),t('Заблокировать','Ban'))
