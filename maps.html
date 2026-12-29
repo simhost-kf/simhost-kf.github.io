@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Карты сервера SimHost — Killing Floor 1</title>
+<meta name="description" content="Каталог карт игрового сервера SimHost в Killing Floor 1. Названия и изображения карт.">
+<link rel="canonical" href="https://simhost-kf.github.io/maps.html">
+<link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/forum.css?v=vk1">
+<style>
+body{min-height:100vh;display:flex;flex-direction:column}
+#mapsMount{flex:1;background:#101112;min-height:260px}
+body #serverMaps{border-top:0;padding-block:30px 48px}
+#serverMaps .maps-head{justify-content:flex-end}
+#serverMaps .maps-head[hidden]{display:none!important}
+#serverMaps .maps-status:empty{display:none}
+#serverMaps .map-card{min-width:0}
+#serverMaps .maps-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr))}
+.site-header nav{gap:clamp(10px,1.6vw,25px)}
+@media(max-width:1220px){.site-header nav{gap:10px}}
+</style></head><body>
+<header class="site-header"><a href="/" class="brand"><img src="/favicon.ico" alt="">SIMHOST</a><nav aria-label="Навигация"><a href="/" data-en="Home">Главная</a><a href="/#chat" data-en="Chat">Чат</a><a href="/#perks" data-en="Perks">Перки</a><a href="/forum.html" data-en="Forum">Форум</a><a href="/maps.html" aria-current="page" data-en="Maps">Карты</a><a href="/rules.html" data-en="Server rules">Правила сервера</a><a href="/profile.html" data-en="Profile">Профиль</a><a href="https://discord.gg/hn4YmvYQb8">Discord</a><a href="https://vk.ru/killingfloorsimhost" target="_blank" rel="noopener noreferrer" data-en="VK" aria-label="SimHost ВКонтакте">ВК</a></nav><button id="lang" type="button" aria-label="Change language">EN</button></header>
+<div class="forum-hero"><div class="wrap"><div class="kicker">SIMHOST / KILLING FLOOR</div><h1 data-en="SERVER MAPS">КАРТЫ СЕРВЕРА</h1></div></div>
+<main id="mapsMount"></main>
+<footer class="wrap site-footer"><a href="/">SIMHOST</a><span data-en="Community server · Killing Floor">Сервер сообщества · Killing Floor</span></footer>
+<script>(()=>{const lang=document.getElementById('lang'),nodes=[...document.querySelectorAll('[data-en]')];nodes.forEach(n=>n.dataset.ru=n.textContent);let en=false;try{en=localStorage.simhostLang==='en'}catch{}function draw(){document.documentElement.lang=en?'en':'ru';lang.textContent=en?'RU':'EN';nodes.forEach(n=>n.textContent=en?n.dataset.en:n.dataset.ru)}draw();lang.onclick=()=>{en=!en;draw();try{localStorage.simhostLang=en?'en':'ru'}catch{}}})();</script>
+<script src="/api.js?v=4"></script><script src="/maps.js?v=2"></script></body></html>
