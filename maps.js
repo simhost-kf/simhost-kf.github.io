@@ -35,7 +35,7 @@ style.textContent=`
 #serverMaps .maps-form input:focus-visible,#serverMaps button:focus-visible{outline:2px solid #ff9c87;outline-offset:2px}
 #serverMaps .maps-form input[type=file]{padding:7px;font-size:13px}
 #serverMaps .maps-form input::file-selector-button{background:#352c29;color:#f1e8df;border:1px solid #75584f;padding:8px;margin-right:8px;cursor:pointer}
-#serverMaps .maps-form .map-image{max-height:170px;object-fit:contain}
+#serverMaps .maps-form .map-image{max-height:210px;object-fit:contain}#serverMaps .maps-form .map-image[hidden]{display:none!important}#serverMaps .map-drop{border:1px dashed #886456;background:#17191b;color:#dfcfc4;padding:14px;text-align:center;font-size:13px;cursor:pointer}#serverMaps .map-drop.over{border-color:#ff8a77;background:#352b29}#serverMaps .map-file-status{font-size:13px;color:#a7deb0;overflow-wrap:anywhere}#serverMaps .maps-form [role=alert]:empty{display:none}
 #serverMaps .maps-form-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 @media(prefers-reduced-motion:reduce){#serverMaps .map-card{transition:none}}
 `;
@@ -70,7 +70,16 @@ async function request(body){
   if(!r.ok){const e=new Error(data.error||String(r.status));e.status=r.status;throw e}return data;
  }finally{clearTimeout(timer)}
 }
-function errorText(e){return e.message==='duplicate'?t('Карта с таким названием уже есть.','This map name already exists.'):e.message==='limit'?t('Достигнут лимит карт.','Map limit reached.'):e.status===401||e.status===403?t('Войдите в аккаунт администратора.','Sign in as an administrator.'):t('Не удалось выполнить действие. Попробуйте ещё раз.','Could not complete the action. Try again.')}
+function errorText(e){
+ if(e.message==='duplicate')return t('Карта с таким названием уже есть.','This map name already exists.');
+ if(e.message==='limit')return t('Достигнут лимит карт.','Map limit reached.');
+ if(e.message==='invalid_name')return t('Проверьте название карты (до 100 символов).','Check the map name (up to 100 characters).');
+ if(e.message==='invalid_image')return t('Сервер не принял изображение. Попробуйте другую картинку.','The server rejected the image. Try another picture.');
+ if(e.status===401||e.status===403)return t('Нет прав администратора. Войдите в свой аккаунт и повторите.','Administrator access required. Sign in and try again.');
+ if(e.status===413)return t('Изображение слишком большое.','Image is too large.');
+ if(e.status===503)return t('Сервер занят или недоступен (503). Повторите позже.','Server unavailable (503). Try again later.');
+ return e.status?t('Ошибка сервера: ','Server error: ')+e.status:t('Нет связи с сервером. Проверьте интернет и попробуйте снова.','Connection failed. Check your connection and retry.');
+}
 async function load(){
  if(busy)return;
  const seq=++loadSeq;
@@ -83,7 +92,7 @@ async function load(){
  }catch{if(seq!==loadSeq)return;canManage=false;last='';render();message(t('Каталог карт временно недоступен.','Map catalogue is temporarily unavailable.'),true)}
 }
 async function compress(file){
- if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('file');
+ if(file.size>12*1024*1024)throw Error('file_size'); if(file.type==='image/svg+xml'||(!file.type.startsWith('image/')&&file.type&&!/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name)))throw Error('file');
  const url=URL.createObjectURL(file);
  try{
   const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error('file');
@@ -100,22 +109,36 @@ function edit(m){
  if(!canManage||busy||root.querySelector('dialog'))return;
  const dialog=el('dialog'),form=el('form','maps-form'),title=el('h3','',m?t('Редактировать карту','Edit map'):t('Добавить карту','Add map'));
  const nameLabel=el('label','',t('Название карты','Map name')),name=el('input');name.required=true;name.maxLength=100;name.value=m?.name||'';name.placeholder='KF-...';nameLabel.append(name);
- const fileLabel=el('label','',t('Изображение (JPG, PNG, WebP, до 12 МБ)','Image (JPG, PNG, WebP, up to 12 MB)')),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.required=!m;fileLabel.append(file);
- const preview=el('img','map-image');preview.alt='';preview.hidden=!m;preview.style.display=m?'':'none';if(m)preview.src=imageURL(m);
+ const fileLabel=el('label','',t('Изображение карты (до 12 МБ)','Map image (up to 12 MB)')),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif';fileLabel.append(file);
+ const preview=el('img','map-image');preview.alt=t('Превью карты','Map preview');preview.hidden=!m;if(m)preview.src=imageURL(m);const drop=el('div','map-drop',t('Перетащите сюда картинку или вставьте Ctrl+V','Drop a picture here or paste Ctrl+V'));const fileStatus=el('div','map-file-status');fileStatus.setAttribute('role','status');
  const err=el('div','maps-error');err.setAttribute('role','alert');
  const controls=el('div','maps-form-actions'),save=button(t('Сохранить','Save'),()=>{},true),cancel=button(t('Отмена','Cancel'),()=>dialog.close());save.type='submit';controls.append(save,cancel);
- form.append(title,nameLabel,fileLabel,preview,err,controls);dialog.append(form);root.append(dialog);
- let purl='';
- file.addEventListener('change',()=>{if(purl)URL.revokeObjectURL(purl);purl='';if(file.files[0]){purl=URL.createObjectURL(file.files[0]);preview.src=purl;preview.style.display=''}else if(m){preview.src=imageURL(m)}else preview.style.display='none';err.textContent=''});
- dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dialog.addEventListener('close',()=>{if(purl)URL.revokeObjectURL(purl);dialog.remove()});
+ form.append(title,nameLabel,fileLabel,drop,preview,fileStatus,err,controls);dialog.append(form);root.append(dialog);
+ let purl='',encoded=null,selectSeq=0,preparing=false;
+ async function selectFile(f){
+  const seq=++selectSeq;encoded=null;preparing=!!f;save.disabled=!!f;err.textContent='';fileStatus.textContent='';
+  if(purl)URL.revokeObjectURL(purl);purl='';
+  if(!f){preview.hidden=!m;if(m)preview.src=imageURL(m);return}
+  preview.hidden=true;fileStatus.textContent=t('Подготовка изображения…','Preparing image…');
+  try{const data=await compress(f);if(seq!==selectSeq)return;encoded=data;preview.src='data:image/jpeg;base64,'+data;preview.hidden=false;fileStatus.textContent=t('Изображение готово: ','Image ready: ')+f.name+' ('+Math.round(f.size/1024)+' KB)';}
+  catch(e){if(seq!==selectSeq)return;fileStatus.textContent='';err.textContent=e.message==='file_size'?t('Файл больше 12 МБ.','File exceeds 12 MB.'):t('Не удалось открыть изображение. Выберите JPG, PNG или WebP.','Could not decode image. Choose JPG, PNG or WebP.');if(m){preview.src=imageURL(m);preview.hidden=false;}}
+  finally{if(seq===selectSeq){preparing=false;save.disabled=false;}}
+ }
+ file.addEventListener('change',()=>selectFile(file.files[0]));
+ drop.addEventListener('click',()=>{if(!busy)file.click()});
+ drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+ drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+ drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');if(busy)return;const f=e.dataTransfer.files[0];if(f){file.value='';selectFile(f)}});
+ dialog.addEventListener('paste',e=>{if(busy)return;const f=[...e.clipboardData.items].find(i=>i.kind==='file'&&i.type.startsWith('image/'))?.getAsFile();if(f){e.preventDefault();file.value='';selectFile(f)}});
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dialog.addEventListener('close',()=>{selectSeq++;if(purl)URL.revokeObjectURL(purl);dialog.remove()});
  form.addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;const n=name.value.trim();if(!n)return;busy=true;save.disabled=cancel.disabled=true;err.textContent='';
+  e.preventDefault();if(busy||preparing)return;const n=name.value.trim();if(!n){err.textContent=t('Введите название карты.','Enter a map name.');return}if(!m&&!encoded){err.textContent=t('Сначала выберите изображение.','Choose an image first.');return}busy=true;save.disabled=cancel.disabled=file.disabled=name.disabled=true;err.textContent='';save.textContent=t('Сохранение…','Saving…');
   try{
    const body={action:m?'edit':'add',name:n};if(m)body.id=m.id;
-   if(file.files[0]){try{body.image=await compress(file.files[0])}catch{err.textContent=t('Выберите корректное изображение до 12 МБ.','Choose a valid image up to 12 MB.');return}}
+   if(encoded)body.image=encoded;
    await request(body);dialog.close();
   }catch(e){err.textContent=errorText(e)}
-  finally{busy=false;save.disabled=cancel.disabled=false;load()}
+  finally{busy=false;save.disabled=cancel.disabled=file.disabled=name.disabled=false;save.textContent=t('Сохранить','Save');load()}
  });
  dialog.showModal();name.focus();
 }
