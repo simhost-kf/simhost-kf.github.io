@@ -21,4 +21,4 @@ body #serverMaps{border-top:0;padding-block:30px 48px}
 <main id="mapsMount"></main>
 <footer class="wrap site-footer"><a href="/">SIMHOST</a><span data-en="Community server · Killing Floor">Сервер сообщества · Killing Floor</span></footer>
 <script>(()=>{const lang=document.getElementById('lang'),nodes=[...document.querySelectorAll('[data-en]')];nodes.forEach(n=>n.dataset.ru=n.textContent);let en=false;try{en=localStorage.simhostLang==='en'}catch{}function draw(){document.documentElement.lang=en?'en':'ru';lang.textContent=en?'RU':'EN';nodes.forEach(n=>n.textContent=en?n.dataset.en:n.dataset.ru)}draw();lang.onclick=()=>{en=!en;draw();try{localStorage.simhostLang=en?'en':'ru'}catch{}}})();</script>
-<script src="/api.js?v=4"></script><script src="/maps.js?v=2"></script></body></html>
+<script src="/api.js?v=4"></script><script src="/maps.js?v=3"></script></body></html>
