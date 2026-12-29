@@ -1,7 +1,7 @@
 /* SimHost server map catalogue */
 (()=>{
 'use strict';
-const footer=document.querySelector('footer');
+const footer=document.querySelector('footer'),mount=document.getElementById('mapsMount');
 if(!footer||document.getElementById('serverMaps'))return;
 const endpoint='https://nihron19.pythonanywhere.com/api/maps';
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
@@ -42,16 +42,16 @@ style.textContent=`
 document.head.append(style);
 const root=el('div');root.id='serverMaps';
 const inner=el('div','maps-inner'),head=el('div','maps-head'),title=el('h2','maps-title'),grid=el('div','maps-grid'),status=el('div','maps-status');
-root.append(inner);inner.append(head,grid,status);head.append(title);
+root.append(inner);inner.append(head,grid,status);if(!mount)head.append(title);else head.hidden=true;
 status.setAttribute('role','status');
-(document.getElementById('sitePresence')||footer).before(root);
+if(mount)mount.append(root);else (document.getElementById('sitePresence')||footer).before(root);
 let maps=[],canManage=false,last='',busy=false,loadSeq=0,loaded=false;
 function button(txt,fn,primary=false){const b=el('button','map-button'+(primary?' map-primary':''),txt);b.type='button';b.addEventListener('click',fn);return b}
 const add=button('',()=>edit(null),true);head.append(add);add.hidden=true;
 const imageURL=m=>endpoint+'?image='+encodeURIComponent(m.id)+'&v='+encodeURIComponent(m.updated);
 function message(txt,error=false){status.textContent=txt;status.classList.toggle('maps-error',error)}
 function render(){
- title.textContent=t('Карты сервера','Server maps');add.textContent=t('+ Добавить карту','+ Add map');add.hidden=!canManage;add.style.display=canManage?'':'none';
+ title.textContent=t('Карты сервера','Server maps');add.textContent=t('+ Добавить карту','+ Add map');add.hidden=!canManage;add.style.display=canManage?'':'none';if(mount)head.hidden=!canManage;
  grid.replaceChildren();
  for(const m of maps){
   const card=el('article','map-card'),img=el('img','map-image');img.alt=m.name;img.loading='lazy';img.decoding='async';img.src=imageURL(m);
