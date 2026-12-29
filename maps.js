@@ -91,25 +91,49 @@ async function load(){
   if(changed)render();else message(maps.length?'':t('Карты ещё не добавлены.','No maps added yet.'));
  }catch{if(seq!==loadSeq)return;canManage=false;last='';render();message(t('Каталог карт временно недоступен.','Map catalogue is temporarily unavailable.'),true)}
 }
+const MAX_MAP_FILE_BYTES=50*1024*1024;
+// TGA screenshots: true-colour or greyscale, raw or RLE.
+async function loadTga(file){
+ const a=new Uint8Array(await file.arrayBuffer());
+ if(a.length<18||a[1]!==0)throw Error('file');
+ const kind=a[2],w=a[12]+256*a[13],h=a[14]+256*a[15],bits=a[16],flags=a[17];
+ const gray=kind===3||kind===11,rle=kind===10||kind===11;
+ if(![2,3,10,11].includes(kind)||!w||!h||w*h>32*1024*1024||(gray?![8,16].includes(bits):![24,32].includes(bits)))throw Error('file');
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('file');
+ const data=ctx.createImageData(w,h),dest=data.data,bpp=bits/8;
+ let p=18+a[0],n=0;
+ const pixel=()=>{if(p+bpp>a.length)throw Error('file');const color=gray?[a[p],a[p],a[p],255]:[a[p+2],a[p+1],a[p],255];p+=bpp;return color};
+ const put=c=>{if(n>=w*h)throw Error('file');const y=Math.floor(n/w),x=n%w,sy=flags&32?y:h-1-y,sx=flags&16?w-1-x:x;dest.set(c,(sy*w+sx)*4);n++};
+ while(n<w*h){if(!rle){put(pixel());continue}if(p>=a.length)throw Error('file');const packet=a[p++],count=(packet&127)+1;if(n+count>w*h)throw Error('file');if(packet&128){const c=pixel();for(let j=0;j<count;j++)put(c)}else for(let j=0;j<count;j++)put(pixel())}
+ ctx.putImageData(data,0,0);return canvas;
+}
 async function compress(file){
- if(file.size>12*1024*1024)throw Error('file_size'); if(file.type==='image/svg+xml'||(!file.type.startsWith('image/')&&file.type&&!/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name)))throw Error('file');
- const url=URL.createObjectURL(file);
+ if(!file.size||file.size>MAX_MAP_FILE_BYTES)throw Error('file_size');
+ if(file.type==='image/svg+xml'||/\.svgz?$/i.test(file.name))throw Error('file');
+ let source,bitmap,url;
  try{
-  const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error('file');
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-  for(const max of [960,800,640,480]){
-   const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
-   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-   ctx.fillStyle='#151515';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-   for(const q of [.88,.76,.64,.50]){const encoded=canvas.toDataURL('image/jpeg',q).split(',')[1];if(encoded&&encoded.length<=240000)return encoded}
+  if(/\.tga$/i.test(file.name))source=await loadTga(file);
+  else{
+   try{if(typeof createImageBitmap==='function'){bitmap=await createImageBitmap(file);source=bitmap}}catch{}
+   if(!source){url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();source=img}
+  }
+  const width=source.naturalWidth||source.width,height=source.naturalHeight||source.height;
+  if(!width||!height)throw Error('file');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('file');
+  for(const max of [1600,1280,960,800,640,480,320]){
+   const scale=Math.min(1,max/Math.max(width,height));
+   canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+   ctx.fillStyle='#151515';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);
+   for(const q of [.9,.8,.7,.58,.45]){const encoded=canvas.toDataURL('image/jpeg',q).split(',')[1];if(encoded&&encoded.length<=240000)return encoded}
   }throw Error('file');
- }finally{URL.revokeObjectURL(url)}
+ }finally{if(bitmap)bitmap.close();if(url)URL.revokeObjectURL(url)}
 }
 function edit(m){
  if(!canManage||busy||root.querySelector('dialog'))return;
  const dialog=el('dialog'),form=el('form','maps-form'),title=el('h3','',m?t('Редактировать карту','Edit map'):t('Добавить карту','Add map'));
  const nameLabel=el('label','',t('Название карты','Map name')),name=el('input');name.required=true;name.maxLength=100;name.value=m?.name||'';name.placeholder='KF-...';nameLabel.append(name);
- const fileLabel=el('label','',t('Изображение карты (до 12 МБ)','Map image (up to 12 MB)')),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif';fileLabel.append(file);
+ const fileLabel=el('label','',t('Изображение карты (до 50 МБ)','Map image (up to 50 MB)')),file=el('input');file.type='file';file.accept='image/*,.jpg,.jpeg,.jpe,.jfif,.png,.webp,.gif,.bmp,.avif,.tga';fileLabel.append(file);
  const preview=el('img','map-image');preview.alt=t('Превью карты','Map preview');preview.hidden=!m;if(m)preview.src=imageURL(m);const drop=el('div','map-drop',t('Перетащите сюда картинку или вставьте Ctrl+V','Drop a picture here or paste Ctrl+V'));const fileStatus=el('div','map-file-status');fileStatus.setAttribute('role','status');
  const err=el('div','maps-error');err.setAttribute('role','alert');
  const controls=el('div','maps-form-actions'),save=button(t('Сохранить','Save'),()=>{},true),cancel=button(t('Отмена','Cancel'),()=>dialog.close());save.type='submit';controls.append(save,cancel);
@@ -121,7 +145,7 @@ function edit(m){
   if(!f){preview.hidden=!m;if(m)preview.src=imageURL(m);return}
   preview.hidden=true;fileStatus.textContent=t('Подготовка изображения…','Preparing image…');
   try{const data=await compress(f);if(seq!==selectSeq)return;encoded=data;preview.src='data:image/jpeg;base64,'+data;preview.hidden=false;fileStatus.textContent=t('Изображение готово: ','Image ready: ')+f.name+' ('+Math.round(f.size/1024)+' KB)';}
-  catch(e){if(seq!==selectSeq)return;fileStatus.textContent='';err.textContent=e.message==='file_size'?t('Файл больше 12 МБ.','File exceeds 12 MB.'):t('Не удалось открыть изображение. Выберите JPG, PNG или WebP.','Could not decode image. Choose JPG, PNG or WebP.');if(m){preview.src=imageURL(m);preview.hidden=false;}}
+  catch(e){if(seq!==selectSeq)return;fileStatus.textContent='';err.textContent=e.message==='file_size'?t('Файл пустой или больше 50 МБ.','File is empty or exceeds 50 MB.'):t('Не удалось прочитать формат изображения. Попробуйте JPG, PNG, WebP, BMP, GIF, AVIF или TGA.','Could not decode image. Try JPG, PNG, WebP, BMP, GIF, AVIF or TGA.');if(m){preview.src=imageURL(m);preview.hidden=false;}}
   finally{if(seq===selectSeq){preparing=false;save.disabled=false;}}
  }
  file.addEventListener('change',()=>selectFile(file.files[0]));
